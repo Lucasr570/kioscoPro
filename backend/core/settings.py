@@ -13,10 +13,11 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 from pathlib import Path
 import sys
 import os
-import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
-# Cargar variables de entorno desde el archivo .env si existe
+# Cargar variables de entorno desde el archivo .env si existe.
+# En producción (Render) las variables reales tienen prioridad sobre el archivo.
 load_dotenv()
 
 
@@ -27,13 +28,24 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-e92_^$jx_0vkp%jt*$6s_h#@w+j32v0#4rzilra@o1*nuz6u)o'
+DEBUG = os.environ.get('DEBUG', 'False').lower() in ('1', 'true', 'yes', 'on')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# SECRET_KEY: obligatoria en producción. En desarrollo se usa una clave local
+# de conveniencia para no bloquear el arranque.
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-dev-only-key-change-me'
+    else:
+        raise ImproperlyConfigured(
+            'La variable de entorno SECRET_KEY es obligatoria cuando DEBUG=False.'
+        )
 
-ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', '*').split(',')
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+    if host.strip()
+]
 
 
 # Application definition
@@ -85,36 +97,17 @@ WSGI_APPLICATION = 'core.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# Configuración de base de datos profesional
-# Prioriza la URL de base de datos en variables de entorno (ej. Postgres en Docker/Prod)
-# Si no existe, usa la configuración local por defecto (SQL Server)
-DATABASE_URL = os.environ.get('DATABASE_URL')
-
-if DATABASE_URL:
-    DATABASES = {
-        'default': dj_database_url.config(
-            default=DATABASE_URL,
-            conn_max_age=600,
-            conn_health_checks=True,
-        )
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.sqlite3',
+        'NAME': BASE_DIR / 'db.sqlite3',
+        # Evita bloqueos cuando hay escrituras concurrentes en SQLite
+        'OPTIONS': {
+            'timeout': 20,
+        },
     }
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'mssql',
-            'NAME': 'KioscoDB',
-            'USER': 'sa',
-            'PASSWORD': 'ContraSqlSrv123',
-            'HOST': 'localhost\\SQLEXPRESS', 
-            'PORT': '',
-            'OPTIONS': {
-                'driver': 'ODBC Driver 17 for SQL Server',
-                'TrustServerCertificate': 'yes',
-            },
-        }
-    }
+}
 
-# Configuración profesional: Usar SQLite para los tests unitarios (más rápido y no requiere SQL Server)
 if 'test' in sys.argv:
     DATABASES['default'] = {
         'ENGINE': 'django.db.backends.sqlite3',
@@ -122,7 +115,31 @@ if 'test' in sys.argv:
     }
 
 
-CORS_ALLOW_ALL_ORIGINS = True # Permite que React (localhost:3000/5173) acceda a Django
+# CORS: en desarrollo se permite todo por comodidad; en producción solo los
+# orígenes declarados explícitamente en la variable de entorno.
+CORS_ALLOW_ALL_ORIGINS = DEBUG
+
+if not DEBUG:
+    CORS_ALLOWED_ORIGINS = [
+        origin.strip()
+        for origin in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',')
+        if origin.strip()
+    ]
+    # Red de seguridad: si la variable no llegó desde Render, permitir los
+    # subdominios onrender.com (útil para la demo del portfolio).
+    if not CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGIN_REGEXES = [r'^https://[a-z0-9-]+\.onrender\.com$']
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+
+# En Render, el propio backend necesita confiar en su dominio para el admin.
+_render_url = os.environ.get('RENDER_EXTERNAL_URL')
+if _render_url and _render_url not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append(_render_url)
 
 # Configuración de Django REST Framework y Autenticación JWT
 REST_FRAMEWORK = {
@@ -175,7 +192,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = os.environ.get('TIME_ZONE', 'UTC')
 
 USE_I18N = True
 
@@ -188,7 +205,64 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
+# En producción WhiteNoise sirve los estáticos comprimidos y versionados.
+# Django 5.x usa el ajuste STORAGES (STATICFILES_STORAGE fue eliminado).
+if not DEBUG:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedManifestStaticFilesStorage',
+        },
+    }
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+
+# ============================================================
+# Seguridad para producción
+# ============================================================
+
+# Render termina TLS en su proxy y envía X-Forwarded-Proto
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+
+
+# ============================================================
+# Logging
+# ============================================================
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '[{asctime}] {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': os.environ.get('LOG_LEVEL', 'INFO'),
+    },
+}
