@@ -8,17 +8,9 @@ ENV PYTHONUNBUFFERED 1
 # Directorio de trabajo
 WORKDIR /app
 
-# Instalar dependencias del sistema necesarias para compilar paquetes y conectarse a bases de datos
-RUN apt-get update \
-    && apt-get install -y libpq-dev gcc \
-    && apt-get clean
-
 # Copiar requirements e instalar
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-
-# Instalar Gunicorn para servir la aplicación en producción
-RUN pip install gunicorn psycopg2-binary
 
 # Copiar el código del proyecto
 COPY . .
