@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
 import Reports from '../components/Reports';
 import * as saleService from '../services/saleService';
 import * as expenseService from '../services/expenseService';
@@ -130,6 +131,60 @@ describe('Reports Component', () => {
     // La tabla debe desmontarse del DOM liberando recursos de renderizado
     await waitFor(() => {
       expect(screen.queryByText(/Fecha \/ Día/i)).not.toBeInTheDocument();
+    });
+  });
+
+  test('filters daily cash when selecting Hoy', async () => {
+    const todaySale = {
+      id: 3,
+      date: dayjs().toISOString(),
+      total: '1500.00',
+      paymentMethod: 'efectivo',
+      items: [
+        { product_name: 'Alfajor', quantity: 1, price_at_sale: '1500', product_cost: '1000' }
+      ]
+    };
+    const yesterdaySale = {
+      id: 4,
+      date: dayjs().subtract(1, 'day').toISOString(),
+      total: '2500.00',
+      paymentMethod: 'transferencia',
+      items: [
+        { product_name: 'Cerveza', quantity: 1, price_at_sale: '2500', product_cost: '1500' }
+      ]
+    };
+    const todayExpense = {
+      id: 2,
+      amount: '300.00',
+      category: 'Servicios',
+      description: 'Pago Luz',
+      date: dayjs().toISOString()
+    };
+    const yesterdayExpense = {
+      id: 3,
+      amount: '500.00',
+      category: 'Servicios',
+      description: 'Pago Gas',
+      date: dayjs().subtract(1, 'day').toISOString()
+    };
+
+    saleService.getSales.mockResolvedValueOnce([todaySale, yesterdaySale]);
+    expenseService.getExpenses.mockResolvedValueOnce([todayExpense, yesterdayExpense]);
+
+    render(<Reports />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Estadísticas y Reportes/i)).toBeInTheDocument();
+    });
+
+    const todayButton = screen.getByRole('button', { name: /^Hoy$/i });
+    userEvent.click(todayButton);
+
+    await waitFor(() => {
+      // Solo debe computarse la venta de hoy ($1.500)
+      expect(screen.getAllByText('$1.500,00').length).toBeGreaterThan(0);
+      // La venta de ayer ($2.500) no debe sumarse al total diario
+      expect(screen.queryByText('$4.000,00')).not.toBeInTheDocument();
     });
   });
 });

@@ -20,7 +20,7 @@ const Reports = () => {
   const [expenses, setExpenses] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [timeRange, setTimeRange] = useState('7days'); // '7days', '30days', 'all'
+  const [timeRange, setTimeRange] = useState('7days'); // 'today', '7days', '30days', 'all'
   const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
@@ -56,6 +56,7 @@ const Reports = () => {
     const now = dayjs();
     return sales.filter(sale => {
       const saleDate = dayjs(sale.date);
+      if (timeRange === 'today') return saleDate.isSame(now, 'day');
       if (timeRange === '7days') return now.diff(saleDate, 'day') <= 7;
       if (timeRange === '30days') return now.diff(saleDate, 'day') <= 30;
       return true;
@@ -69,6 +70,7 @@ const Reports = () => {
     const now = dayjs();
     return expenses.filter(exp => {
       const expDate = dayjs(exp.date);
+      if (timeRange === 'today') return expDate.isSame(now, 'day');
       if (timeRange === '7days') return now.diff(expDate, 'day') <= 7;
       if (timeRange === '30days') return now.diff(expDate, 'day') <= 30;
       return true;
@@ -77,8 +79,19 @@ const Reports = () => {
 
   const filteredExpenses = getFilteredExpenses();
 
-  // --- 1. TENDENCIA DE VENTAS (Últimos 7 o 30 días) ---
+  // --- 1. TENDENCIA DE VENTAS ---
   const getTrendData = () => {
+    // Para el día actual mostramos la evolución por hora (8:00 a 22:00).
+    if (timeRange === 'today') {
+      return Array.from({ length: 15 }).map((_, i) => {
+        const hour = i + 8;
+        const total = filteredSales
+          .filter(s => dayjs(s.date).hour() === hour)
+          .reduce((sum, s) => sum + parseFloat(s.total || 0), 0);
+        return { name: `${hour}:00`, total };
+      });
+    }
+
     const daysToGenerate = timeRange === '7days' ? 7 : timeRange === '30days' ? 30 : 15;
     const days = Array.from({ length: daysToGenerate }).map((_, i) => {
       return dayjs().subtract(daysToGenerate - 1 - i, 'day').format('YYYY-MM-DD');
@@ -98,22 +111,13 @@ const Reports = () => {
 
   // --- 1B. BALANCE DE FLUJO DE CAJA ---
   // Genera los datos para el flujo de caja neto del periodo seleccionado.
-  // Calcula ingresos totales diarios, egresos diarios y la utilidad neta
-  // restando el costo total de los productos vendidos y los egresos fijos/operativos.
+  // Calcula ingresos, egresos y utilidad neta. Para "Hoy" se agrupa por hora.
   const getBalanceData = () => {
-    const daysToGenerate = timeRange === '7days' ? 7 : timeRange === '30days' ? 30 : 15;
-    const days = Array.from({ length: daysToGenerate }).map((_, i) => {
-      return dayjs().subtract(daysToGenerate - 1 - i, 'day').format('YYYY-MM-DD');
-    });
+    const calcularFila = (ventasDelPeriodo, egresosDelPeriodo, name, fullName) => {
+      const ingresos = ventasDelPeriodo.reduce((sum, s) => sum + parseFloat(s.total || 0), 0);
+      const egresos = egresosDelPeriodo.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
 
-    return days.map(date => {
-      const daySales = sales.filter(s => dayjs(s.date).format('YYYY-MM-DD') === date);
-      const dayExpenses = expenses.filter(e => dayjs(e.date).format('YYYY-MM-DD') === date);
-
-      const ingresos = daySales.reduce((sum, s) => sum + parseFloat(s.total || 0), 0);
-      const egresos = dayExpenses.reduce((sum, e) => sum + parseFloat(e.amount || 0), 0);
-      
-      const costos = daySales.reduce((sum, s) => {
+      const costos = ventasDelPeriodo.reduce((sum, s) => {
         return sum + (s.items || []).reduce((sub, i) => {
           const unitCost = parseFloat(i.cost) || parseFloat(i.product_cost) || 0;
           return sub + (unitCost * (parseInt(i.quantity) || 0));
@@ -122,16 +126,41 @@ const Reports = () => {
 
       const utilidad = (ingresos - costos) - egresos;
 
-      const rawName = dayjs(date).format('dddd D [de] MMMM');
-      const fullName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
-
       return {
-        name: dayjs(date).format(daysToGenerate === 7 ? 'ddd D' : 'DD/MM'),
+        name,
         fullName,
         Ingresos: Math.round(ingresos),
         Egresos: Math.round(egresos),
         Utilidad: Math.round(utilidad)
       };
+    };
+
+    // Vista diaria: una fila por hora (8:00 a 22:00).
+    if (timeRange === 'today') {
+      return Array.from({ length: 15 }).map((_, i) => {
+        const hour = i + 8;
+        const hourSales = filteredSales.filter(s => dayjs(s.date).hour() === hour);
+        const hourExpenses = filteredExpenses.filter(e => dayjs(e.date).hour() === hour);
+        return calcularFila(hourSales, hourExpenses, `${hour}:00`, `Hoy ${hour}:00`);
+      });
+    }
+
+    const daysToGenerate = timeRange === '7days' ? 7 : timeRange === '30days' ? 30 : 15;
+    const days = Array.from({ length: daysToGenerate }).map((_, i) => {
+      return dayjs().subtract(daysToGenerate - 1 - i, 'day').format('YYYY-MM-DD');
+    });
+
+    return days.map(date => {
+      const daySales = sales.filter(s => dayjs(s.date).format('YYYY-MM-DD') === date);
+      const dayExpenses = expenses.filter(e => dayjs(e.date).format('YYYY-MM-DD') === date);
+      const rawName = dayjs(date).format('dddd D [de] MMMM');
+      const fullName = rawName.charAt(0).toUpperCase() + rawName.slice(1);
+      return calcularFila(
+        daySales,
+        dayExpenses,
+        dayjs(date).format(daysToGenerate === 7 ? 'ddd D' : 'DD/MM'),
+        fullName
+      );
     });
   };
 
@@ -212,7 +241,7 @@ const Reports = () => {
   // para asegurar la compatibilidad nativa y lectura correcta de caracteres
   // y separadores numéricos en Microsoft Excel.
   const exportToExcel = () => {
-    const headers = ['Fecha/Dia', 'Ingresos ($)', 'Egresos ($)', 'Utilidad Neta ($)'];
+    const headers = [timeRange === 'today' ? 'Hora' : 'Fecha/Dia', 'Ingresos ($)', 'Egresos ($)', 'Utilidad Neta ($)'];
     const rows = balanceData.map(row => [
       row.fullName || row.name,
       row.Ingresos,
@@ -228,7 +257,7 @@ const Reports = () => {
     const link = document.createElement("a");
     link.setAttribute("href", url);
     
-    const rangeText = timeRange === '7days' ? '1_semana' : timeRange === '30days' ? 'por_mes' : 'historico';
+    const rangeText = timeRange === 'today' ? 'caja_diaria' : timeRange === '7days' ? '1_semana' : timeRange === '30days' ? 'por_mes' : 'historico';
     link.setAttribute("download", `reporte_financiero_kioscopro_${rangeText}.csv`);
     document.body.appendChild(link);
     link.click();
@@ -252,6 +281,7 @@ const Reports = () => {
           {/* Selector de Rango */}
           <div className="flex bg-slate-100 p-1 rounded-lg border border-slate-200">
             {[
+              { key: 'today', label: 'Hoy' },
               { key: '7days', label: '1 Semana' },
               { key: '30days', label: 'Por Mes' },
               { key: 'all', label: 'Todo' }
@@ -416,7 +446,9 @@ const Reports = () => {
           >
             <span className="flex items-center gap-2">
               <Calendar size={14} className="text-emerald-600 animate-pulse" />
-              {showDetails ? 'Ocultar Detalle de Montos' : 'Ver Detalle de Montos Específicos por Día'}
+              {showDetails
+                ? 'Ocultar Detalle de Montos'
+                : `Ver Detalle de Montos Específicos por ${timeRange === 'today' ? 'Hora' : 'Día'}`}
             </span>
             <ChevronDown size={16} className={`text-slate-400 transition-transform ${showDetails ? 'rotate-180' : ''}`} />
           </button>
@@ -426,7 +458,9 @@ const Reports = () => {
               <table className="w-full text-left border-collapse min-w-[500px]">
                 <thead>
                   <tr className="bg-slate-50 border-b border-slate-100">
-                    <th className="p-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest pl-4">Fecha / Día</th>
+                    <th className="p-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest pl-4">
+                      {timeRange === 'today' ? 'Hora' : 'Fecha / Día'}
+                    </th>
                     <th className="p-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest text-right">Ingresos</th>
                     <th className="p-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest text-right">Egresos</th>
                     <th className="p-2.5 text-[9px] font-black text-slate-400 uppercase tracking-widest text-right pr-4">Utilidad Neta</th>
@@ -462,7 +496,9 @@ const Reports = () => {
         <div className="lg:col-span-2 bg-white p-5 rounded-xl shadow-sm border border-slate-100">
           <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-4">
             <TrendingUp size={14} className="text-emerald-600" />
-            Tendencia de Ventas (${timeRange === '7days' ? '7 Días' : '30 Días'})
+            {timeRange === 'today'
+              ? 'Ventas por Hora (Hoy)'
+              : `Tendencia de Ventas (${timeRange === '7days' ? '7 Días' : timeRange === '30days' ? '30 Días' : 'Histórico'})`}
           </h3>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
