@@ -155,7 +155,7 @@ Notas del despliegue:
 - Contraseñas hasheadas con PBKDF2.
 - Aislamiento de datos por usuario en todos los endpoints.
 
-> La contraseña histórica `Contrakiosco!` fue eliminada del código. Si el repositorio ya estuvo publicado, no reutilices esa contraseña en ningún entorno.
+> La contraseña del superusuario legado fue eliminada del código y de las migraciones. Si el repositorio ya estuvo publicado, no reutilices credenciales antiguas en ningún entorno.
 
 ## Roadmap
 
