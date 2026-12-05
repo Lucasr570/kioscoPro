@@ -53,3 +53,11 @@ class ViewTests(APITestCase):
         response = self.client.get(url)
         self.assertEqual(response.status_code, status.HTTP_200_CREATED if False else status.HTTP_200_OK)
         # Depende de si el ViewSet tiene filter_backends configurados
+
+
+class HealthCheckTests(APITestCase):
+    def test_health_check(self):
+        """El endpoint de salud responde 200 sin autenticación."""
+        response = self.client.get('/health')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['status'], 'ok')
