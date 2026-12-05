@@ -1,6 +1,7 @@
 # Dependency directories
 node_modules/
 /jspm_packages/
+frontend/node_modules/
 backend/venv/
 venv/
 .venv/
@@ -8,10 +9,11 @@ env/
 .env/
 
 # Build outputs
-build/
+frontend/build/
 dist/
 out/
 .next/
+backend/staticfiles/
 
 # Debug logs
 npm-debug.log*
@@ -26,10 +28,12 @@ __pycache__/
 backend/__pycache__/
 backend/*/__pycache__/
 .pytest_cache/
+.mypy_cache/
 
 # Local databases
 db.sqlite3
 backend/db.sqlite3
+backend/db.sqlite3_test
 *.db
 *.sqlite3
 
@@ -40,6 +44,10 @@ backend/db.sqlite3
 .env.test.local
 .env.production.local
 backend/.env
+
+# Herramientas locales de agentes
+.agents/
+.opencode/
 
 # IDE and Editors
 .vscode/
