@@ -7,6 +7,7 @@ services:
     # migrate + seed en cada arranque: el plan free de Render usa disco
     # efímero, por lo que la base SQLite se recrea al reiniciar el servicio.
     startCommand: "bash ./backend/start.sh"
+    healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.0
