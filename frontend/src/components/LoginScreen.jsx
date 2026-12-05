@@ -105,7 +105,7 @@ const LoginScreen = ({ onLogin }) => {
                 <input
                   id="username"
                   type="text"
-                  placeholder="admin"
+                  placeholder="demo"
                   className="w-full pl-12 pr-4 py-4 bg-slate-50 border-2 border-slate-50 rounded-2xl focus:bg-white focus:border-emerald-500 outline-none transition-all font-bold text-slate-700"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -186,6 +186,27 @@ const LoginScreen = ({ onLogin }) => {
               {isLoading ? 'PROCESANDO...' : (isRegistering ? 'CREAR CUENTA' : 'ACCEDER AL PANEL')}
             </button>
           </form>
+
+          <div className="mt-6 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-center">
+            <p className="text-[10px] font-black text-emerald-700 uppercase tracking-widest">
+              Acceso demo
+            </p>
+            <p className="text-sm text-emerald-700 mt-1 font-medium">
+              Usuario: <span className="font-black">demo</span> · Contraseña:{' '}
+              <span className="font-black">Demo2026!</span>
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setUsername('demo');
+                setPassword('Demo2026!');
+                setError('');
+              }}
+              className="mt-3 text-xs font-black text-emerald-700 underline underline-offset-2 hover:text-emerald-800 transition-colors"
+            >
+              Completar credenciales
+            </button>
+          </div>
 
           <div className="mt-6 text-center">
             <button
