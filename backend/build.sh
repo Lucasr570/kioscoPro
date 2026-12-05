@@ -9,3 +9,7 @@ pip install -r requirements.txt
 
 python manage.py collectstatic --no-input
 python manage.py migrate --noinput
+
+# Sembrar la demo también en el build: la imagen de Render queda con la base
+# SQLite creada y con datos, por si el servicio se reinicia sin ejecutar start.sh.
+python manage.py seed_demo
