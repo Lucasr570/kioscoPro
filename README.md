@@ -1,93 +1,165 @@
-# KioscoPro - Sistema de Gestión de Ventas e Inventario
+# KioscoPro
 
-KioscoPro es un sistema robusto, de grado de producción, diseñado para la gestión integral de pequeños y medianos comercios. Construido con una arquitectura moderna que separa el Frontend (React.js) del Backend (Django REST Framework), ofrece una experiencia de usuario rápida, reactiva y totalmente responsiva, respaldada por un motor de base de datos relacional.
+Sistema de gestión de ventas e inventario (POS) para pequeños y medianos comercios. Construido con **React** en el frontend y **Django REST Framework** en el backend, con autenticación JWT y aislamiento de datos por usuario.
 
-## Arquitectura del Proyecto
+## Demo
 
-El proyecto está dividido en dos aplicaciones principales:
+- **Aplicación:** https://kiosco-frontend.onrender.com
+- **Usuario:** `demo`
+- **Contraseña:** `Demo2026!`
 
-### 1. Frontend (React.js)
-Ubicado en la raíz del proyecto y el directorio `src/`.
-- **Librerías principales:** React (v18), Tailwind CSS, Lucide React (Iconografía), Recharts (Visualización de datos), Day.js (Manejo de fechas).
-- **Características:**
-  - Diseño "Mobile-First" 100% responsivo.
-  - Componentes de interfaz de usuario personalizados (ej. `CustomSelect`) para una óptima experiencia táctil.
-  - Prevención de interferencias de traducción automática en valores financieros (`translate="no"`).
-  - Generación de Tickets Digitales optimizados para impresión térmica y distribución digital.
-  - Dashboard analítico en tiempo real.
+> El plan gratuito de Render duerme el servicio tras un período de inactividad. El primer acceso puede tardar ~50 segundos en despertar.
+>
+> La demo usa **SQLite sobre disco efímero**: los datos se regeneran automáticamente en cada arranque. Los cambios que hagas son solo para probar y no persisten.
 
-### 2. Backend (Django)
-Ubicado en el directorio `backend/`.
-- **Framework:** Django 5.2, Django REST Framework.
-- **Base de Datos actual:** Microsoft SQL Server (vía ODBC Driver).
-- **Características:**
-  - API RESTful para la gestión de Productos, Clientes, Proveedores y Ventas.
-  - Configuración diferenciada para entorno de pruebas (utilizando SQLite en memoria para tests de alta velocidad).
-  - Políticas estrictas de CORS.
+## Funcionalidades
 
-## Requisitos Previos
+- Punto de venta (POS) con escaneo de códigos de barras
+- Gestión de inventario con control de stock y alertas de stock mínimo
+- Clientes con cuenta corriente y abonos
+- Proveedores
+- Registro de egresos por categoría
+- Historial de ventas con filtros por fecha
+- Dashboard analítico con gráficos
+- Reportes con exportación CSV
+- Tickets de venta
+- Autenticación JWT con refresh tokens
+- Diseño responsive (mobile-first)
 
-- Node.js (v18 o superior)
-- Python (v3.10 o superior)
-- Microsoft SQL Server (o configuración de PostgreSQL recomendada para producción)
-- ODBC Driver 17 for SQL Server (si se mantiene la configuración actual)
+## Stack
 
-## Instalación y Configuración Local
+| Capa | Tecnología |
+|------|------------|
+| Frontend | React 18, Tailwind CSS 3, Lucide, Recharts, Day.js, Axios |
+| Backend | Django 5.2, Django REST Framework, SimpleJWT |
+| Base de datos | SQLite |
+| Servidor | Gunicorn + WhiteNoise |
+| Tests | Jest + React Testing Library / Django Test Framework |
 
-### Frontend
-1. Abrir una terminal en el directorio raíz del proyecto.
-2. Instalar dependencias:
-   ```bash
-   npm install
-   ```
-3. Iniciar el servidor de desarrollo:
-   ```bash
-   npm start
-   ```
+## Arquitectura
 
-### Backend
-1. Navegar al directorio del backend:
-   ```bash
-   cd backend
-   ```
-2. Crear un entorno virtual:
-   ```bash
-   python -m venv venv
-   ```
-3. Activar el entorno virtual:
-   - Windows: `venv\Scripts\activate`
-   - Linux/Mac: `source venv/bin/activate`
-4. Instalar dependencias:
-   ```bash
-   pip install -r requirements.txt
-   ```
-   *(Nota: Asegurarse de tener `django-mssql-backend` o el conector correspondiente instalado).*
-5. Aplicar migraciones a la base de datos:
-   ```bash
-   python manage.py migrate
-   ```
-6. Iniciar el servidor:
-   ```bash
-   python manage.py runserver
-   ```
-
-## Pruebas (Testing)
-
-El sistema cuenta con un set de pruebas automatizadas (Unit & Integration Testing) configuradas.
-
-**Frontend (Jest & React Testing Library):**
-```bash
-npm test -- --watchAll=false
+```
+Kiosco/
+├── backend/
+│   ├── core/                 # Configuración Django
+│   ├── api/                  # Modelos, serializers, views y migraciones
+│   │   └── management/commands/seed_demo.py
+│   ├── build.sh              # Build para Render
+│   ├── start.sh              # Migrate + seed + Gunicorn para Render
+│   ├── .env.example          # Plantilla de variables de entorno
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── services/
+│   │   └── api/client.js
+│   └── package.json
+├── render.yaml
+└── docker-compose.yml
 ```
 
-**Backend (Django Test Framework):**
+## Instalación local
+
+### Backend
+
 ```bash
+cd backend
+python -m venv venv
+# Windows
+venv\Scripts\activate
+# Linux / macOS
+source venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env   # completar SECRET_KEY y credenciales
+python manage.py migrate
+python manage.py seed_demo
+python manage.py runserver
+```
+
+El backend queda en `http://localhost:8000`.
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm start
+```
+
+El frontend queda en `http://localhost:3000`. Por defecto consume `http://localhost:8000/api/`; se puede cambiar con `REACT_APP_API_URL`.
+
+## Variables de entorno
+
+Todas se definen en `backend/.env` (local) o en el dashboard de Render (producción).
+
+| Variable | Descripción |
+|----------|-------------|
+| `DEBUG` | `True` en local, `False` en producción |
+| `SECRET_KEY` | Clave secreta de Django (obligatoria con `DEBUG=False`) |
+| `ALLOWED_HOSTS` | Hosts permitidos, separados por coma |
+| `CORS_ALLOWED_ORIGINS` | Orígenes permitidos del frontend |
+| `CSRF_TRUSTED_ORIGINS` | Orígenes confiables para CSRF |
+| `DEMO_USERNAME` / `DEMO_PASSWORD` | Credenciales del usuario demo (públicas) |
+| `DJANGO_SUPERUSER_USERNAME` / `DJANGO_SUPERUSER_PASSWORD` / `DJANGO_SUPERUSER_EMAIL` | Superusuario administrador, creado por `seed_demo` |
+| `TIME_ZONE` | Zona horaria (por defecto `UTC`) |
+| `LOG_LEVEL` | Nivel de logging (por defecto `INFO`) |
+
+> `.env` está en `.gitignore`. Nunca subas credenciales reales al repositorio.
+
+## Seed de datos demo
+
+El comando `seed_demo` es idempotente y crea:
+
+- Usuario `demo` (sin permisos de superusuario)
+- Superusuario administrador desde variables de entorno
+- 29 productos, 10 clientes, 5 proveedores, 12 egresos y 24 ventas distribuidas en los últimos 30 días
+
+```bash
+python manage.py seed_demo          # crea solo si no existe
+python manage.py seed_demo --reset  # borra los datos demo y vuelve a sembrar
+```
+
+Las contraseñas se almacenan hasheadas con PBKDF2 (Django). No se guardan en texto plano en la base de datos.
+
+## Tests
+
+```bash
+# Frontend
+cd frontend
+npm test -- --watchAll=false
+
+# Backend
 cd backend
 python manage.py test api
 ```
 
-## Próximos Pasos (Roadmap de Producción)
-1. **Migración a PostgreSQL:** Transición recomendada para despliegues en la nube y contenerización óptima.
-2. **Dockerización:** Creación de `Dockerfile` y `docker-compose.yml` para aislar y estandarizar entornos.
-3. **Autenticación (JWT):** Implementar JSON Web Tokens para seguridad perimetral de la API.
-4. **Exportación de Datos:** Descarga de reportes financieros y de inventario en formatos CSV/Excel.
+## Despliegue en Render
+
+El archivo `render.yaml` define dos servicios:
+
+1. **kiosco-backend** (Python): ejecuta `backend/build.sh` y `backend/start.sh`.
+2. **kiosco-frontend** (Static Site): compila React y publica `frontend/build`.
+
+Notas del despliegue:
+
+- En el plan free el disco es **efímero**. `start.sh` ejecuta `migrate` y `seed_demo` en cada arranque para reconstruir la base.
+- `SECRET_KEY` se genera automáticamente en Render (`generateValue`).
+- El superusuario se configura con variables `DJANGO_SUPERUSER_*` en el dashboard (nunca en el repo).
+- CORS y CSRF se restringen al dominio del frontend.
+
+## Seguridad
+
+- Sin credenciales reales en el código ni en las migraciones.
+- `DEBUG=False`, HTTPS obligatorio, cookies seguras y HSTS en producción.
+- Contraseñas hasheadas con PBKDF2.
+- Aislamiento de datos por usuario en todos los endpoints.
+
+> La contraseña histórica `Contrakiosco!` fue eliminada del código. Si el repositorio ya estuvo publicado, no reutilices esa contraseña en ningún entorno.
+
+## Roadmap
+
+1. Migración del frontend de Create React App a **Vite** en un repositorio aparte.
+2. Empaquetado como aplicación de escritorio (Electron o Tauri + Django/SQLite embebido).
+3. CI/CD con GitHub Actions.
+4. Documentación OpenAPI con drf-spectacular.
