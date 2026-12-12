@@ -4,7 +4,7 @@ Sistema de gestión de ventas e inventario (POS) para pequeños y medianos comer
 
 ## Demo
 
-- **Aplicación:** https://kiosco-frontend.onrender.com
+- **Aplicación:** https://kiosco-pro-demo.onrender.com
 - **Usuario:** `demo`
 - **Contraseña:** `Demo2026!`
 
@@ -139,7 +139,7 @@ python manage.py test api
 El archivo `render.yaml` define dos servicios:
 
 1. **kiosco-backend** (Python): ejecuta `backend/build.sh` y `backend/start.sh`.
-2. **kiosco-frontend** (Static Site): compila React y publica `frontend/build`.
+2. **kiosco-pro-demo** (Static Site): compila React y publica `frontend/build`.
 
 Notas del despliegue:
 

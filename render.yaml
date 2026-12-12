@@ -20,12 +20,12 @@ services:
       - key: CORS_ALLOWED_ORIGINS
         fromService:
           type: web
-          name: kiosco-frontend
+          name: kiosco-pro-demo
           envVarKey: RENDER_EXTERNAL_URL
       - key: CSRF_TRUSTED_ORIGINS
         fromService:
           type: web
-          name: kiosco-frontend
+          name: kiosco-pro-demo
           envVarKey: RENDER_EXTERNAL_URL
       # Credenciales públicas del usuario demo (solo para la demo del portfolio)
       - key: DEMO_USERNAME
@@ -46,7 +46,7 @@ services:
         value: America/Argentina/Buenos_Aires
 
   - type: web
-    name: kiosco-frontend
+    name: kiosco-pro-demo
     runtime: static
     buildCommand: "cd frontend && npm install && npm run build"
     staticPublishPath: "./frontend/build"
